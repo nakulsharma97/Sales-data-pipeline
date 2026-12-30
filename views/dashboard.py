@@ -414,7 +414,7 @@ def _demo_filters_sidebar(min_date, max_date, max_total, products):
         **_seed("demo_price", "value", (0.0, float(max_total))),
     )
     st.sidebar.button("♻️ Reset Filters", on_click=_reset, args=(FILTER_KEYS,),
-                      use_container_width=True)
+                      width="stretch")
     price_lo, price_hi = p_lo
     return start_date, end_date, selected_products, selected_categories, price_lo, price_hi
 
@@ -459,7 +459,7 @@ def _uploaded_filters_sidebar(d_min_all, d_max_all, df, price_max):
         **_seed("up_price", "value", (0.0, price_max)),
     )
     st.sidebar.button("♻️ Reset Filters", on_click=_reset, args=(UP_KEYS,),
-                      use_container_width=True)
+                      width="stretch")
     return start_date, end_date, selected_products, selected_categories, p_lo
 
 
@@ -491,7 +491,7 @@ def render_dashboard_sections(by_product, by_category, by_date, by_month, top,
                     by_product, "product", "revenue", "",
                     horizontal=True, height=bar_height, hide_colorbar=True,
                 )
-                st.plotly_chart(fig, use_container_width=True,
+                st.plotly_chart(fig, width="stretch",
                                 config={"displayModeBar": False})
 
     with chart_r:
@@ -503,7 +503,7 @@ def render_dashboard_sections(by_product, by_category, by_date, by_month, top,
                 fig = charts.category_chart(by_category, height=430,
                                             showlegend=True,
                                             textposition="outside")
-                st.plotly_chart(fig, use_container_width=True,
+                st.plotly_chart(fig, width="stretch",
                                 config={"displayModeBar": False})
 
     with chart_card("Revenue by Date", "Daily revenue across the selected period"):
@@ -514,7 +514,7 @@ def render_dashboard_sections(by_product, by_category, by_date, by_month, top,
             by_date["sale_date"] = pd.to_datetime(by_date["sale_date"])
             fig = charts.line_chart(by_date, "sale_date", "daily_revenue", "")
             fig.update_layout(height=360, autosize=True)
-            st.plotly_chart(fig, use_container_width=True,
+            st.plotly_chart(fig, width="stretch",
                             config={"displayModeBar": False})
 
     with chart_card("Monthly Revenue Comparison",
@@ -528,7 +528,7 @@ def render_dashboard_sections(by_product, by_category, by_date, by_month, top,
                                    horizontal=False, height=340,
                                    hide_colorbar=True)
             fig.update_layout(xaxis=dict(type="category"), autosize=True)
-            st.plotly_chart(fig, use_container_width=True,
+            st.plotly_chart(fig, width="stretch",
                             config={"displayModeBar": False})
 
     panel_l, panel_r = st.columns([2, 3], gap="small")
@@ -546,7 +546,7 @@ def render_dashboard_sections(by_product, by_category, by_date, by_month, top,
                                               "total_quantity": "Units Sold"})
                 else:
                     top = top.rename(columns={"product": "Product", "revenue": "Revenue"})
-                st.dataframe(top, use_container_width=True, hide_index=True)
+                st.dataframe(top, width="stretch", hide_index=True)
 
     with panel_r:
         with panel_card("📋 Sales Data"):
@@ -569,7 +569,7 @@ def render_dashboard_sections(by_product, by_category, by_date, by_month, top,
                         f"Showing {max_table_rows:,} of {total_rows:,} rows — "
                         "download the CSV for the full dataset."
                     )
-                st.dataframe(table, use_container_width=True, height=420)
+                st.dataframe(table, width="stretch", height=420)
                 blob = (csv_bytes if csv_bytes is not None
                         else details.to_csv(index=False).encode("utf-8"))
                 st.download_button("⬇️ Download cleaned CSV", data=blob,
@@ -772,10 +772,10 @@ def render_demo_dashboard():
             st.markdown(chip_row, unsafe_allow_html=True)
         up1, up2 = st.columns(2, gap="small")
         with up1:
-            if st.button("♻️ Reset", use_container_width=True, key="hdr_reset"):
+            if st.button("♻️ Reset", width="stretch", key="hdr_reset"):
                 _reset(FILTER_KEYS)
         with up2:
-            if st.button("⬆️ Upload CSV", type="primary", use_container_width=True,
+            if st.button("⬆️ Upload CSV", type="primary", width="stretch",
                          key="hdr_upload"):
                 # Clear params first so no stale ?source= is left in the URL
                 for key in list(st.query_params):
@@ -931,10 +931,10 @@ def render_uploaded_dashboard():
             st.markdown(chip_row, unsafe_allow_html=True)
         up1, up2 = st.columns(2, gap="small")
         with up1:
-            if st.button("♻️ Reset", use_container_width=True, key="hdr_reset_up"):
+            if st.button("♻️ Reset", width="stretch", key="hdr_reset_up"):
                 _reset(UP_KEYS)
         with up2:
-            if st.button("⬆️ Upload CSV", type="primary", use_container_width=True,
+            if st.button("⬆️ Upload CSV", type="primary", width="stretch",
                          key="hdr_upload_up"):
                 # Clear params first so no stale ?source= is left in the URL
                 for key in list(st.query_params):

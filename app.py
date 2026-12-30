@@ -12,6 +12,7 @@ in memory only — never written to the shared database.
 
 import os
 import sys
+from html import escape
 
 import streamlit as st
 
@@ -263,7 +264,7 @@ def render_topbar(active=None):
     with c_home:
         st.markdown('<span class="nav-anchor home-anchor"></span>',
                     unsafe_allow_html=True)
-        if st.button("🏠 Home", use_container_width=True):
+        if st.button("🏠 Home", width="stretch"):
             navigate_to("landing")
     with c_up:
         st.markdown('<span class="nav-anchor upload-anchor"></span>',
@@ -271,15 +272,16 @@ def render_topbar(active=None):
         if st.button(
             "📤 Upload CSV",
             type="primary" if active == "upload" else "secondary",
-            use_container_width=True,
+            width="stretch",
         ):
             go_upload_gated()
     user = auth.current_user()
     with c_user:
         if user:
-            name = auth.display_name(user)
-            initial = name[:1].upper()
-            email = user.get("email", "")
+            raw_name = auth.display_name(user)
+            name = escape(raw_name)
+            initial = escape(raw_name[:1].upper())
+            email = escape(str(user.get("email", "")))
             st.markdown(
                 '<div class="stopbar"><div class="suser">'
                 f'<span class="uav">{initial}</span>'
@@ -300,7 +302,7 @@ def render_topbar(active=None):
         if user:
             st.markdown('<span class="nav-anchor logout-anchor"></span>',
                         unsafe_allow_html=True)
-            if st.button("🚪 Log out", use_container_width=True):
+            if st.button("🚪 Log out", width="stretch"):
                 auth.logout()
                 navigate_to("landing")
 

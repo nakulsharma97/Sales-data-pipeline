@@ -247,9 +247,9 @@ def render(on_success):
     with nav_r:
         g1, g2 = st.columns([1, 1], gap="small")
         with g1:
-            nav_guest = st.button("Continue as Guest", use_container_width=True)
+            nav_guest = st.button("Continue as Guest", width="stretch")
         with g2:
-            nav_started = st.button("Get Started", type="primary", use_container_width=True)
+            nav_started = st.button("Get Started", type="primary", width="stretch")
     if nav_guest:
         on_success()
         st.rerun()
@@ -342,7 +342,7 @@ def render(on_success):
                 "Log in",
                 key="tab_login",
                 type="primary" if mode == "login" else "secondary",
-                use_container_width=True,
+                width="stretch",
             ):
                 st.session_state.auth_mode = "login"
                 st.rerun()
@@ -351,7 +351,7 @@ def render(on_success):
                 "Sign up",
                 key="tab_signup",
                 type="primary" if mode == "signup" else "secondary",
-                use_container_width=True,
+                width="stretch",
             ):
                 st.session_state.auth_mode = "signup"
                 st.rerun()
@@ -363,7 +363,7 @@ def render(on_success):
                     "Password", type="password", key="li_password", placeholder="Your password"
                 )
                 submitted_l = st.form_submit_button(
-                    "Log in", type="primary", use_container_width=True
+                    "Log in", type="primary", width="stretch"
                 )
             f1, f2 = st.columns([1.4, 1])
             with f1:
@@ -400,7 +400,7 @@ def render(on_success):
                     placeholder="Confirm your password",
                 )
                 submitted = st.form_submit_button(
-                    "Create account", type="primary", use_container_width=True
+                    "Create account", type="primary", width="stretch"
                 )
             if submitted:
                 error = auth.signup_user(email.strip(), password, confirm, full_name)
@@ -418,14 +418,14 @@ def render(on_success):
         _html('<div class="or-row">or</div>')
 
         if st.button(
-            "👤 Continue as Guest — Try the Demo Dataset", use_container_width=True
+            "👤 Continue as Guest — Try the Demo Dataset", width="stretch"
         ):
             on_success()
             st.rerun()
 
         # Cancel button — return to previous page if coming from upload gate
         if gated_from_upload:
-            if st.button("← Cancel and go back", use_container_width=True, key="auth_cancel"):
+            if st.button("← Cancel and go back", width="stretch", key="auth_cancel"):
                 # Drop every param first so no stale ?page= is left behind
                 for key in list(st.query_params):
                     del st.query_params[key]

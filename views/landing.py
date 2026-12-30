@@ -16,6 +16,7 @@ Markdown renders indented lines as code blocks otherwise.
 """
 
 import textwrap
+from html import escape
 
 import streamlit as st
 
@@ -279,8 +280,8 @@ def render(on_demo, on_get_started, on_upload):
         )
     with nav_auth:
         b1, b2 = st.columns([1, 1], gap="small")
-        login_clicked = b1.button("Log in", use_container_width=True)
-        signup_clicked = b2.button("Sign Up", type="primary", use_container_width=True)
+        login_clicked = b1.button("Log in", width="stretch")
+        signup_clicked = b2.button("Sign Up", type="primary", width="stretch")
     if login_clicked or signup_clicked:
         on_get_started()
         st.rerun()
@@ -289,7 +290,7 @@ def render(on_demo, on_get_started, on_upload):
     hero_left, hero_right = st.columns([1, 1.22], gap="medium")
 
     with hero_left:
-        name = _display_name()
+        name = escape(_display_name())
         _html(
             f"""
             <span class="badge">#1 SALES ANALYTICS TOOL</span>
@@ -302,9 +303,9 @@ def render(on_demo, on_get_started, on_upload):
 
         uc1, uc2 = st.columns([1.15, 1.25], gap="small")
         with uc1:
-            upload_clicked = st.button("⬆️ Upload Your CSV", type="primary", use_container_width=True)
+            upload_clicked = st.button("⬆️ Upload Your CSV", type="primary", width="stretch")
         with uc2:
-            try_demo = st.button("Try Demo Dataset →", use_container_width=True)
+            try_demo = st.button("Try Demo Dataset →", width="stretch")
         if upload_clicked:
             on_upload()
             st.rerun()
@@ -332,7 +333,7 @@ def render(on_demo, on_get_started, on_upload):
         )
 
     with hero_right:
-        initial = _initial()
+        initial = escape(_initial())
         _html(
             f"""
             <div class="mockwrap">

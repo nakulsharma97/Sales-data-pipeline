@@ -11,6 +11,7 @@ All validation flows through upload_validation + etl.etl_main.transform.
 
 import textwrap
 from datetime import datetime
+from html import escape
 
 import streamlit as st
 
@@ -356,7 +357,7 @@ def render():
         size_kb = len(uploaded.getvalue()) / 1024
         st.caption(f"📄 {uploaded.name} — {size_kb:,.0f} KB")
 
-        if st.button("🚀 Validate & Analyze this file", type="primary", use_container_width=True):
+        if st.button("🚀 Validate & Analyze this file", type="primary", width="stretch"):
             with st.spinner("Validating, cleaning and preparing your data…"):
                 try:
                     raw = uploaded.getvalue()
@@ -384,7 +385,7 @@ def render():
                 preview = uv.read_csv_bytes(uploaded.getvalue())
                 preview = uv.validate_schema(preview)
                 st.markdown("**Preview (first 5 rows):**")
-                st.dataframe(preview.head(5), use_container_width=True, hide_index=True)
+                st.dataframe(preview.head(5), width="stretch", hide_index=True)
             except uv.UploadValidationError as exc:
                 st.warning(f"This file will be rejected: {exc}")
 
@@ -392,14 +393,15 @@ def render():
     history = st.session_state.get("upload_history", [])
     rows_html = ""
     for item in history[:5]:
+        detail = escape(str(item["detail"]))
         badge = (
-            f'<span class="ok">✓ {item["detail"]}</span>'
+            f'<span class="ok">✓ {detail}</span>'
             if item["status"] == "ok"
-            else f'<span class="bad">✗ Rejected — {item["detail"]}</span>'
+            else f'<span class="bad">✗ Rejected — {detail}</span>'
         )
         rows_html += (
-            f'<div class="rrow"><span class="rname">📄 {item["file"]}</span>'
-            f'<span class="rmeta">{item["time"]}</span>{badge}</div>'
+            f'<div class="rrow"><span class="rname">📄 {escape(str(item["file"]))}</span>'
+            f'<span class="rmeta">{escape(str(item["time"]))}</span>{badge}</div>'
         )
 
     empty_state = """
