@@ -11,6 +11,11 @@ cryptography==50.0.1
 streamlit==1.63.0
 plotly==7.0.0
 
+# REST API
+fastapi==0.170.2
+uvicorn==0.52.4
+python-multipart==0.0.32
+
 # Configuration
 python-dotenv==1.2.3
 
@@ -19,3 +24,4 @@ bcrypt==5.0.0
 
 # Testing
 pytest==9.1.1
+httpx==0.28.1

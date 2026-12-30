@@ -38,3 +38,12 @@ CREATE TABLE IF NOT EXISTS users (
     hashed_password CHAR(60) NOT NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+-- ------------------------------------------------------------
+-- Revoked API tokens (created automatically by api/main.py on
+-- first logout; documented here for manual setup).
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS revoked_tokens (
+    jti VARCHAR(64) PRIMARY KEY,
+    expires_at DATETIME NOT NULL
+);

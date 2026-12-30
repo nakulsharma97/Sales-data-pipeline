@@ -19,6 +19,11 @@ from sqlalchemy import text
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 MIN_PASSWORD_LEN = 6
 
+
+def normalize_email(email: str | None) -> str:
+    """One email format everywhere: trimmed and lowercase."""
+    return (email or "").strip().lower()
+
 USERS_DDL_MYSQL = """
 CREATE TABLE IF NOT EXISTS users (
     id INT AUTO_INCREMENT PRIMARY KEY,
@@ -43,6 +48,7 @@ CREATE TABLE IF NOT EXISTS users (
 # ------------------------------------------------------------ validation
 def validate_signup(email: str, password: str, confirm: str, full_name: str = ""):
     """Return an error message for invalid signup input, or None if valid."""
+    email = normalize_email(email)
     if not full_name or not full_name.strip():
         return "Please enter your full name."
     if len(full_name.strip()) > 120:
@@ -60,6 +66,7 @@ def validate_signup(email: str, password: str, confirm: str, full_name: str = ""
 
 def validate_login(email: str, password: str):
     """Return an error message for invalid login input, or None if valid."""
+    email = normalize_email(email)
     if not email or not password:
         return "Email and password are required."
     if not EMAIL_RE.match(email):
@@ -112,8 +119,8 @@ def _ensure_users_table(engine) -> None:
 def email_exists(engine, email: str) -> bool:
     with engine.connect() as conn:
         row = conn.execute(
-            text("SELECT 1 FROM users WHERE email = :email"),
-            {"email": email},
+            text("SELECT 1 FROM users WHERE LOWER(email) = :email"),
+            {"email": normalize_email(email)},
         ).first()
     return row is not None
 
@@ -127,7 +134,7 @@ def create_user(engine, email: str, password: str, full_name: str = "") -> int:
                 "VALUES (:email, :full_name, :hashed_password)"
             ),
             {
-                "email": email,
+                "email": normalize_email(email),
                 "full_name": full_name.strip() or None,
                 "hashed_password": hash_password(password),
             },
@@ -141,9 +148,9 @@ def get_user_by_email(engine, email: str):
         row = conn.execute(
             text(
                 "SELECT id, email, hashed_password, full_name FROM users "
-                "WHERE email = :email"
+                "WHERE LOWER(email) = :email"
             ),
-            {"email": email},
+            {"email": normalize_email(email)},
         ).first()
     return tuple(row) if row else None
 
@@ -165,6 +172,7 @@ def signup_user(
     Full signup flow with input validation and duplicate-email rejection.
     Returns an error message, or None on success (user is logged in).
     """
+    email = normalize_email(email)
     error = validate_signup(email, password, confirm, full_name)
     if error:
         return error
@@ -188,6 +196,7 @@ def login_user(email: str, password: str) -> str | None:
     Full login flow. Returns an error message, or None on success
     (st.session_state.user is set).
     """
+    email = normalize_email(email)
     error = validate_login(email, password)
     if error:
         return error

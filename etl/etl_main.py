@@ -101,7 +101,8 @@ def transform(df: pd.DataFrame) -> pd.DataFrame:
 
 
 # ------------------------------------------------------------------ 3. Load
-def load(df: pd.DataFrame, mysql_uri: str | None = None, truncate: bool = False) -> int:
+def load(df: pd.DataFrame, mysql_uri: str | None = None, truncate: bool = False,
+         engine=None) -> int:
     """
     Create the schema if needed and append the DataFrame to MySQL.
 
@@ -115,12 +116,15 @@ def load(df: pd.DataFrame, mysql_uri: str | None = None, truncate: bool = False)
     it has no CREATE TABLE with indexes, so the table is created by pandas.
     When truncate=True on SQLite, DELETE runs only if the table already exists.
 
+    Pass engine to reuse an existing SQLAlchemy engine (used by the API and
+    tests). If engine is None, one is built from mysql_uri or the environment.
+
     Returns the number of rows written.
     """
-    if not mysql_uri:
-        mysql_uri = os.environ.get("MYSQL_URI")
-
-    engine = get_mysql_engine(mysql_uri)
+    if engine is None:
+        if not mysql_uri:
+            mysql_uri = os.environ.get("MYSQL_URI")
+        engine = get_mysql_engine(mysql_uri)
     is_sqlite = engine.dialect.name == "sqlite"
 
     with engine.begin() as conn:

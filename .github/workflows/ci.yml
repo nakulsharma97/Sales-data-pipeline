@@ -33,5 +33,12 @@ jobs:
           sleep 8
           curl --fail --retry 5 --retry-delay 2 http://localhost:8501/_stcore/health
 
+      - name: Smoke test — API must boot and answer
+        run: |
+          uvicorn api.main:app --host 127.0.0.1 --port 8000 &
+          sleep 5
+          curl --fail --retry 5 --retry-delay 2 http://localhost:8000/
+          curl --fail --retry 5 --retry-delay 2 http://localhost:8000/openapi.json
+
       - name: Build Docker image
         run: docker build -t retail-sales-analytics .

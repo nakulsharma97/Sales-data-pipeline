@@ -13,6 +13,8 @@ with a marketing landing page, email/password auth, and two analysis modes:
 CSV Dataset → Python ETL (Pandas) → MySQL Database → Streamlit Dashboard → Cloud Deployment
                                     ↘
                           Landing Page → Login/Signup → CSV Upload (validated, in-memory analysis)
+
+REST API clients → FastAPI (auth, CSV upload + ETL, sales data reads) → MySQL Database
 ```
 
 **User flow:**
@@ -52,13 +54,17 @@ can read, run and extend.
   and on the **uploaded dashboard via in-memory pandas masks** — both with a
   one-click Reset; results are cached per filter combination for instant
   re-application
+- **REST API** — FastAPI endpoints for signup/login/logout (bearer token),
+  CSV upload + ETL run (token + server API key), and sales dashboard data
+  (KPIs, products, categories, daily/monthly revenue, paged rows).
+  See [REST API](#-rest-api)
 - **Robust states** — loading spinners, friendly connection errors with
   step-by-step fix instructions, empty-data handling
 - **Tested** — pytest suite: ETL logic, SQL correctness (against SQLite),
   connection error handling, auth and an end-to-end pipeline run
 - **CI/CD** — GitHub Actions runs tests + a dashboard boot smoke test and
   builds the Docker image on every push
-- **Deployment-ready** — Dockerfile + docker-compose (MySQL + ETL + app),
+- **Deployment-ready** — Dockerfile + docker-compose (MySQL + ETL + dashboard + API),
   cloud deployment guide below
 
 ## 🧰 Technologies
@@ -68,7 +74,8 @@ can read, run and extend.
 | Data processing | Python 3.10+, pandas |
 | Database | MySQL 8.0, SQLAlchemy, PyMySQL |
 | Dashboard | Streamlit, Plotly |
-| Auth | bcrypt (password hashing), Streamlit session state |
+| Auth | bcrypt (password hashing), Streamlit session state, HMAC bearer tokens |
+| REST API | FastAPI, Uvicorn |
 | Config | python-dotenv (environment variables) |
 | Testing | pytest |
 | Ops | Docker, Docker Compose, GitHub Actions |
@@ -79,6 +86,9 @@ can read, run and extend.
 Sales-data-pipeline/
 ├── app.py                     # Page router: landing → auth → upload → dashboard
 ├── auth.py                    # Signup/login, bcrypt hashing, users table
+├── api/
+│   ├── main.py                # FastAPI REST endpoints
+│   └── security.py            # HMAC bearer token create/verify
 ├── upload_validation.py       # Strict CSV schema + value validation
 ├── views/
 │   ├── landing.py             # Marketing landing page
@@ -98,13 +108,13 @@ Sales-data-pipeline/
 │   └── format.py              # money/number formatting helpers
 ├── sql/
 │   └── schema.sql             # documented MySQL schema (optional manual init)
-├── tests/                     # pytest suite (ETL, queries, connection, e2e)
+├── tests/                     # pytest suite (ETL, queries, API, connection, e2e)
 ├── data/
 │   └── input.csv              # sales dataset (4,000 rows)
 ├── powerBI/                   # original Power BI dashboard + theme + screenshots
 ├── .streamlit/config.toml     # Streamlit theme
 ├── .env.example               # template for database credentials
-├── docker-compose.yml         # MySQL + ETL + dashboard, one command
+├── docker-compose.yml         # MySQL + ETL + dashboard + API, one command
 ├── Dockerfile                 # app image (Streamlit by default)
 ├── generate_data.py           # regenerates the synthetic dataset
 └── .github/workflows/ci.yml   # CI: tests + smoke test + image build
@@ -191,15 +201,24 @@ streamlit run app.py
 
 Open http://localhost:8501 🎉
 
-### 6. Run the tests
+### 6. Run the REST API (optional)
+
+```bash
+uvicorn api.main:app --reload --port 8000
+```
+
+Open http://localhost:8000/docs for interactive Swagger docs.
+See [REST API](#-rest-api) for endpoints and examples.
+
+### 7. Run the tests
 
 ```bash
 pytest tests/ -v
 ```
 
-73 tests: ETL logic, SQL correctness (verified against SQLite), connection
+89 tests: ETL logic, SQL correctness (verified against SQLite), connection
 error handling, an end-to-end pipeline run, auth (hashing, validation,
-duplicate emails, login flows) and CSV upload validation.
+duplicate emails, login flows), CSV upload validation and the REST API.
 
 ## 👤 Using the App
 
@@ -216,6 +235,67 @@ duplicate emails, login flows) and CSV upload validation.
    **in memory only**, nothing is written to the shared database.
 5. Download the cleaned CSV anytime from the dashboard.
 
+## 🔌 REST API
+
+The FastAPI service shares the same MySQL database, ETL logic, and auth table
+as the Streamlit app. Read endpoints are public. Write endpoints need a bearer
+token from `/auth/signup` or `/auth/login` **and** the `X-API-Key` header
+matching `API_KEY` in `.env`. If `API_KEY` is not set, `POST /etl/run` is
+disabled and returns 503.
+
+| Method | Path | Auth | Purpose |
+|---|---|---|---|
+| GET | `/health` | no | API + database health check |
+| POST | `/auth/signup` | no | Create an account, get a bearer token |
+| POST | `/auth/login` | no | Log in, get a bearer token |
+| GET | `/auth/me` | yes | Current token user |
+| POST | `/auth/logout` | yes | Revoke the current token until it expires |
+| POST | `/etl/run` | token + API key | Upload a CSV file (max 20 MB), validate, transform, load (full refresh by default; `?append=true` appends) |
+| GET | `/sales/kpis` | no | Revenue, orders, products, average order value, units |
+| GET | `/sales/revenue-by-product` | no | Revenue and units by product |
+| GET | `/sales/revenue-by-category` | no | Revenue and units by category |
+| GET | `/sales/daily-revenue` | no | Daily revenue trend |
+| GET | `/sales/monthly-revenue` | no | Monthly revenue |
+| GET | `/sales/rows` | no | Sales rows (`limit` 1–1000, default 100; `offset` default 0) |
+
+All `/sales/*` endpoints accept these optional query parameters:
+`start_date`, `end_date` (YYYY-MM-DD, inclusive), `categories` (comma-separated),
+`products` (comma-separated), `min_total`, `max_total`. `/sales/rows` also
+returns `total`, the full row count for the filters.
+
+Tokens last 24 hours. `/auth/logout` stores the token id until it expires, and
+every authenticated request checks that the user still exists. Emails are
+trimmed and lowercased in both the app and the API. CORS is enabled with
+`CORS_ORIGINS` (comma-separated, default `*`).
+
+Example:
+
+```bash
+# Sign up and save the token
+token=$(curl -s -X POST http://localhost:8000/auth/signup \
+  -H "Content-Type: application/json" \
+  -d '{"email":"me@example.com","password":"secret123","full_name":"Me"}' \
+  | python -c "import sys,json; print(json.load(sys.stdin)['access_token'])")
+
+# Upload a CSV and replace the sales data (needs the API_KEY value from .env)
+curl -X POST "http://localhost:8000/etl/run" \
+  -H "Authorization: Bearer $token" \
+  -H "X-API-Key: $API_KEY" \
+  -F "file=@data/input.csv"
+
+# Read KPIs with a filter
+curl "http://localhost:8000/sales/kpis?start_date=2025-01-01&categories=Bakery"
+
+# Read the second page of rows
+curl "http://localhost:8000/sales/rows?limit=50&offset=50"
+
+# Log out (revoke the token)
+curl -X POST "http://localhost:8000/auth/logout" -H "Authorization: Bearer $token"
+```
+
+Set `API_SECRET_KEY` in `.env` to keep tokens valid across API restarts.
+Set `API_KEY` in `.env` to enable `POST /etl/run`.
+
 ## 🐳 Run with Docker (one command)
 
 ```bash
@@ -227,6 +307,7 @@ This starts:
 1. **MySQL** (with healthcheck)
 2. **ETL** (runs once, loads the CSV, exits)
 3. **Streamlit dashboard** at http://localhost:8501
+4. **REST API** at http://localhost:8000 (docs at http://localhost:8000/docs)
 
 ## ☁️ Cloud Deployment (student-friendly)
 
@@ -290,6 +371,9 @@ docker compose up --build -d
 | `MYSQL_PORT` | no | default `3306` |
 | `MYSQL_DATABASE` | yes* | database name |
 | `MYSQL_URI` | no | full SQLAlchemy URI, overrides all of the above |
+| `API_SECRET_KEY` | no | signs REST API bearer tokens; set a long random value |
+| `API_KEY` | no | required in `X-API-Key` for `POST /etl/run`; endpoint is disabled if unset |
+| `CORS_ORIGINS` | no | allowed browser origins for the API, comma-separated; default `*` |
 
 \* Not required when `MYSQL_URI` is set. Never commit `.env` — it's gitignored.
 

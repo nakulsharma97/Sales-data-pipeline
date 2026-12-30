@@ -37,8 +37,8 @@ RUN pip install --no-cache-dir -r requirements.txt
 # -----------------------------
 COPY . .
 
-# Streamlit port
-EXPOSE 8501
+# Streamlit port (docker-compose also maps the API on 8000)
+EXPOSE 8501 8000
 
 # -----------------------------
 # Run the dashboard by default (use docker-compose for the ETL service)

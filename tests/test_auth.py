@@ -137,6 +137,43 @@ def test_full_name_is_stored_in_database(engine, fake_st, monkeypatch):
     assert row is not None and row[0] == "Ravi Kumar"
 
 
+def test_email_is_normalized_on_signup_and_login(engine, fake_st, monkeypatch):
+    monkeypatch.setattr(auth, "_users_engine", lambda: engine)
+    assert (
+        auth.signup_user("Mixed.Case@Example.COM", "hunter22", "hunter22", "Case User")
+        is None
+    )
+    with engine.connect() as conn:
+        stored = conn.execute(
+            auth.text("SELECT email FROM users WHERE full_name = :n"),
+            {"n": "Case User"},
+        ).scalar_one()
+    assert stored == "mixed.case@example.com"
+
+    auth.logout()
+    assert auth.login_user("MIXED.CASE@example.com", "hunter22") is None
+    assert fake_st["user"]["email"] == "mixed.case@example.com"
+
+
+def test_legacy_mixed_case_email_can_log_in(engine, fake_st, monkeypatch):
+    """Old rows saved before normalization must still log in."""
+    with engine.begin() as conn:
+        conn.execute(
+            auth.text(
+                "INSERT INTO users (email, full_name, hashed_password) "
+                "VALUES (:e, :n, :h)"
+            ),
+            {
+                "e": "Legacy.User@Example.com",
+                "n": "Legacy User",
+                "h": auth.hash_password("hunter22"),
+            },
+        )
+    monkeypatch.setattr(auth, "_users_engine", lambda: engine)
+    assert auth.login_user("legacy.user@example.com", "hunter22") is None
+    assert fake_st["user"]["email"] == "Legacy.User@Example.com"
+
+
 def test_duplicate_email_rejected(engine, fake_st, monkeypatch):
     monkeypatch.setattr(auth, "_users_engine", lambda: engine)
     error = auth.signup_user(
