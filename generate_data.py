@@ -39,7 +39,7 @@ def generate_dataset(output_path="data/input.csv", n_rows=4000, seed=42):
         ("Toilet Paper", 0.45),
     ]
 
-    # Dates (January - June 2025)
+    # Dates (January 2024 - June 2025)
     start_date = datetime(2024, 1, 1)
     end_date = datetime(2025, 6, 30)
     days = (end_date - start_date).days + 1

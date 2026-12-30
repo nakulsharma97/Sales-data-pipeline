@@ -14,7 +14,9 @@ import pytest
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
-from etl.etl_main import extract, transform  # noqa: E402
+from sqlalchemy import create_engine, text  # noqa: E402
+
+from etl.etl_main import extract, load, transform  # noqa: E402
 from etl.product_catalog import PRODUCT_CATEGORIES  # noqa: E402
 
 REQUIRED_COLUMNS = ["date", "product", "category", "quantity", "price", "total"]
@@ -101,6 +103,42 @@ def test_known_products_have_categories():
     assert "Bread" in PRODUCT_CATEGORIES
     assert "Toilet Paper" in PRODUCT_CATEGORIES
     assert all(isinstance(v, str) and v for v in PRODUCT_CATEGORIES.values())
+
+
+def test_full_refresh_rolls_back_on_insert_failure(tmp_path):
+    """A failed insert during a full refresh must keep the old rows."""
+    db_file = tmp_path / "rollback.db"
+    uri = f"sqlite:///{db_file}"
+    engine = create_engine(uri)
+    with engine.begin() as conn:
+        conn.execute(text(
+            "CREATE TABLE sales_staging ("
+            "date DATETIME NOT NULL, product TEXT NOT NULL, "
+            "category TEXT NOT NULL, quantity INT NOT NULL, "
+            "price FLOAT NOT NULL, total FLOAT NOT NULL)"
+        ))
+        conn.execute(text(
+            "INSERT INTO sales_staging VALUES "
+            "('2025-01-01', 'Bread', 'Bakery', 2, 1.20, 2.40)"
+        ))
+
+    # product=None violates NOT NULL, so the insert raises after the DELETE
+    bad = pd.DataFrame({
+        "date": [pd.Timestamp("2025-01-02")],
+        "product": [None],
+        "category": ["Bakery"],
+        "quantity": [1],
+        "price": [1.20],
+        "total": [1.20],
+    })
+    with pytest.raises(Exception):
+        load(bad, mysql_uri=uri, truncate=True)
+
+    with engine.connect() as conn:
+        count = conn.execute(text("SELECT COUNT(*) FROM sales_staging")).scalar_one()
+        product = conn.execute(text("SELECT product FROM sales_staging")).scalar_one()
+    assert count == 1
+    assert product == "Bread"
 
 
 def test_generate_dataset(tmp_path):

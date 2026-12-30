@@ -23,7 +23,7 @@ CREATE TABLE IF NOT EXISTS sales_staging (
 
 -- Optional dedicated app user (run as root):
 -- CREATE USER IF NOT EXISTS 'retail_user'@'%' IDENTIFIED BY 'change_me';
--- GRANT SELECT, INSERT, CREATE, INDEX ON retail_demo.* TO 'retail_user'@'%';
+-- GRANT SELECT, INSERT, DELETE, CREATE, INDEX ON retail_demo.* TO 'retail_user'@'%';
 -- FLUSH PRIVILEGES;
 
 -- ------------------------------------------------------------

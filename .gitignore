@@ -29,6 +29,9 @@ pytest_cache/
 nosetests.xml
 coverage.xml
 
+# Freebuff local metadata
+.freebuff/
+
 # IDE/Editor configurations
 # VS Code
 .vscode/

@@ -150,7 +150,7 @@ Using MySQL root:
 ```sql
 CREATE DATABASE IF NOT EXISTS retail_demo;
 CREATE USER IF NOT EXISTS 'retail_user'@'%' IDENTIFIED BY 'your_password';
-GRANT SELECT, INSERT, CREATE, INDEX ON retail_demo.* TO 'retail_user'@'%';
+GRANT SELECT, INSERT, DELETE, CREATE, INDEX ON retail_demo.* TO 'retail_user'@'%';
 FLUSH PRIVILEGES;
 ```
 
@@ -173,11 +173,15 @@ Expected output:
 [1/3] Extract: reading data/input.csv
       4000 raw rows
 [2/3] Transform: cleaning and enriching
-      4000 clean rows
+      3997 clean rows
 [3/3] Load: writing to MySQL
-      4000 rows loaded into 'sales_staging'
+      3997 rows loaded into 'sales_staging'
 ✅ ETL finished successfully
 ```
+
+> **Deduplication:** the transform step removes identical rows that share the
+> same date, product, quantity and price. The dataset has no transaction ID,
+> so some of these rows could be real repeat sales, not true duplicates.
 
 ### 5. Run the dashboard
 
@@ -193,7 +197,7 @@ Open http://localhost:8501 🎉
 pytest tests/ -v
 ```
 
-72 tests: ETL logic, SQL correctness (verified against SQLite), connection
+73 tests: ETL logic, SQL correctness (verified against SQLite), connection
 error handling, an end-to-end pipeline run, auth (hashing, validation,
 duplicate emails, login flows) and CSV upload validation.
 
@@ -231,20 +235,21 @@ cloud database**.
 
 ### Step 1 — Free MySQL cloud database
 
-Pick one:
-- **Aiven** (free MySQL plan) · **Railway** (MySQL plugin) · **PlanetScale** ·
-  **AlwaysData** (free tier)
+Use **TiDB Cloud Starter** (free tier, MySQL-compatible). Other options:
+**Railway** (MySQL plugin) · **AlwaysData** (free tier).
 
-Create the database, note the **host, port, user, password, database name**,
-and run the ETL locally against it once to load the data:
+Create the database and a starter cluster. Copy the connection details from
+TiDB Cloud and build a `MYSQL_URI` that uses TLS, then run the ETL locally
+against it once to load the data:
 
 ```bash
-# .env now points at the cloud DB
-MYSQL_HOST=your-host.aivencloud.com
-MYSQL_PORT=12345
-...
+# .env now points at the cloud DB (use your own host, user and password)
+MYSQL_URI="mysql+pymysql://<user>:<password>@gateway01.<region>.prod.aws.tidbcloud.com:4000/retail_demo?ssl_ca=/etc/ssl/certs/ca-certificates.crt&ssl_verify_cert=true&ssl_verify_identity=true"
 python etl/etl_main.py
 ```
+
+> On Windows, set `ssl_ca` to the path of a CA bundle file on your machine.
+> Never commit `.env` — it is gitignored.
 
 ### Step 2 — Deploy the dashboard to Streamlit Community Cloud
 
@@ -254,11 +259,7 @@ python etl/etl_main.py
 3. Under **Advanced settings → Secrets**, paste (TOML format):
 
 ```toml
-MYSQL_USER = "retail_user"
-MYSQL_PASSWORD = "your_password"
-MYSQL_HOST = "your-host.aivencloud.com"
-MYSQL_PORT = "12345"
-MYSQL_DATABASE = "retail_demo"
+MYSQL_URI = "mysql+pymysql://<user>:<password>@gateway01.<region>.prod.aws.tidbcloud.com:4000/retail_demo?ssl_ca=/etc/ssl/certs/ca-certificates.crt&ssl_verify_cert=true&ssl_verify_identity=true"
 ```
 
 4. Deploy. Your public URL: `https://your-app.streamlit.app` — share it on
@@ -292,18 +293,21 @@ docker compose up --build -d
 
 \* Not required when `MYSQL_URI` is set. Never commit `.env` — it's gitignored.
 
-## 🖼 Screenshots
+## 🖼 Screenshots — Power BI version
 
-> Dashboard sections: KPI cards · Revenue by Product · Revenue Share by
-> Category · Daily Revenue Trend · Top-Selling Products · filterable data
-> table with CSV export.
+> These screenshots show the **Power BI version** of the dashboard (the
+> original version). The Streamlit dashboard has the same sections: KPI
+> cards · Revenue by Product · Revenue Share by Category · Daily Revenue
+> Trend · Top-Selling Products · filterable data table with CSV export.
 
-![Dashboard page 1](powerBI/Power_BI_Dashboard_p1.jpg)
-![Dashboard page 2](powerBI/Power_BI_Dashboard_p2.jpg)
-![Dashboard DAX example](powerBI/Power_BI_DAX.jpg)
+**Power BI dashboard — page 1**
+![Power BI dashboard page 1](powerBI/Power_BI_Dashboard_p1.jpg)
 
-*(Screenshots above are from the original Power BI version; replace with
-Streamlit captures after your first run.)*
+**Power BI dashboard — page 2**
+![Power BI dashboard page 2](powerBI/Power_BI_Dashboard_p2.jpg)
+
+**Power BI DAX example**
+![Power BI DAX example](powerBI/Power_BI_DAX.jpg)
 
 ## 🔮 Future Improvements
 

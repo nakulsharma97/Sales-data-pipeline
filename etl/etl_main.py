@@ -21,7 +21,7 @@ import os
 import sys
 
 import pandas as pd
-from sqlalchemy import text
+from sqlalchemy import inspect, text
 
 # Allow "python etl/etl_main.py" from the project root without installing.
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
@@ -106,10 +106,14 @@ def load(df: pd.DataFrame, mysql_uri: str | None = None, truncate: bool = False)
     Create the schema if needed and append the DataFrame to MySQL.
 
     The CREATE TABLE is idempotent (IF NOT EXISTS), so the pipeline can be
-    re-run safely. Use truncate=True to replace existing data.
+    re-run safely. Use truncate=True to replace existing data: the old rows
+    are deleted with DELETE (not TRUNCATE) and the new rows are inserted on
+    the same connection in one transaction, so a failed insert rolls back
+    and the old rows stay in place.
 
     SQLite is also accepted (used for local testing / no-MySQL demos);
     it has no CREATE TABLE with indexes, so the table is created by pandas.
+    When truncate=True on SQLite, DELETE runs only if the table already exists.
 
     Returns the number of rows written.
     """
@@ -119,28 +123,28 @@ def load(df: pd.DataFrame, mysql_uri: str | None = None, truncate: bool = False)
     engine = get_mysql_engine(mysql_uri)
     is_sqlite = engine.dialect.name == "sqlite"
 
-    if not is_sqlite:
-        create_sql = f"""
-        CREATE TABLE IF NOT EXISTS {TABLE} (
-            sale_id     INT AUTO_INCREMENT PRIMARY KEY,
-            date        DATETIME NOT NULL,
-            product     VARCHAR(100) NOT NULL,
-            category    VARCHAR(50)  NOT NULL,
-            quantity    INT          NOT NULL,
-            price       DECIMAL(10, 2) NOT NULL,
-            total       DECIMAL(12, 2) NOT NULL,
-            INDEX idx_date (date),
-            INDEX idx_product (product),
-            INDEX idx_category (category)
-        )
-        """
-        with engine.begin() as conn:
+    with engine.begin() as conn:
+        if not is_sqlite:
+            create_sql = f"""
+            CREATE TABLE IF NOT EXISTS {TABLE} (
+                sale_id     INT AUTO_INCREMENT PRIMARY KEY,
+                date        DATETIME NOT NULL,
+                product     VARCHAR(100) NOT NULL,
+                category    VARCHAR(50)  NOT NULL,
+                quantity    INT          NOT NULL,
+                price       DECIMAL(10, 2) NOT NULL,
+                total       DECIMAL(12, 2) NOT NULL,
+                INDEX idx_date (date),
+                INDEX idx_product (product),
+                INDEX idx_category (category)
+            )
+            """
             conn.execute(text(create_sql))
-            if truncate:
-                conn.execute(text(f"TRUNCATE TABLE {TABLE}"))
 
-    if_exists = "replace" if (is_sqlite and truncate) else "append"
-    df.to_sql(TABLE, con=engine, if_exists=if_exists, index=False)
+        if truncate and (not is_sqlite or inspect(conn).has_table(TABLE)):
+            conn.execute(text(f"DELETE FROM {TABLE}"))
+
+        df.to_sql(TABLE, con=conn, if_exists="append", index=False)
     return len(df)
 
 
